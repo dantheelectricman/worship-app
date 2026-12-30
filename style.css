@@ -1,0 +1,110 @@
+@font-face{font-family:Alegreya;font-weight:400;font-display:swap;src:url(/fonts/alegreya-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Alegreya;font-weight:700;font-display:swap;src:url(/fonts/alegreya-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Alegreya;font-weight:400;font-display:swap;src:url(/fonts/alegreya-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-024F,U+1E00-1EFF}
+@font-face{font-family:Alegreya;font-weight:700;font-display:swap;src:url(/fonts/alegreya-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-024F,U+1E00-1EFF}
+@font-face{font-family:"Alegreya Sans";font-weight:400;font-display:swap;src:url(/fonts/alegreya-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Alegreya Sans";font-weight:700;font-display:swap;src:url(/fonts/alegreya-sans-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:"Alegreya Sans";font-weight:400;font-display:swap;src:url(/fonts/alegreya-sans-latin-ext-400-normal.woff2) format("woff2");unicode-range:U+0100-024F,U+1E00-1EFF}
+@font-face{font-family:"Alegreya Sans";font-weight:700;font-display:swap;src:url(/fonts/alegreya-sans-latin-ext-700-normal.woff2) format("woff2");unicode-range:U+0100-024F,U+1E00-1EFF}
+
+:root{color-scheme:light dark;
+  --page:#fff;--ink:#12211f;--soft:#546663;--line:#dce4e2;--fill:#edf2f1;
+  --board:#16413b;--slat:#1f5149;--onboard:#fff;--onsoft:#b7cfca;--gold:#f0c04a;
+  --act:#16413b;--onact:#fff;--mark:#fbe7ae;--bad:#a5312b}
+@media (prefers-color-scheme:dark){:root{
+  --page:#0e1716;--ink:#e9f0ee;--soft:#9cb0ac;--line:#263533;--fill:#1a2726;
+  --act:#f0c04a;--onact:#16211f;--mark:#5a4711;--bad:#f0938c}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:90px}
+body{margin:0;overflow-anchor:none;background:var(--page);color:var(--ink);font:18px/1.35 "Alegreya Sans",system-ui,sans-serif}
+main{max-width:680px;margin:0 auto;min-height:100dvh;padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:Alegreya,Georgia,serif;line-height:1.15;margin:0;text-wrap:balance}
+button,input,textarea,select{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:4px}
+input,textarea,select{width:100%;background:var(--page);border:1.5px solid var(--soft);border-radius:8px;padding:11px 12px;min-height:48px}
+textarea{line-height:1.4;resize:vertical}
+label{display:block;margin:0 0 16px;font-weight:700}
+label>*{display:block;font-weight:400;margin-top:5px}
+.btn{min-height:48px;padding:0 20px;border-radius:8px;background:var(--fill);font-weight:700}
+.btn.main{background:var(--act);color:var(--onact)}
+.btn.bad{color:var(--bad)}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.soft{color:var(--soft)}
+.pad{padding:20px 18px}
+
+/* home: search stays in reach at the top */
+.top{position:sticky;top:0;z-index:2;background:var(--board);color:var(--onboard);padding:calc(10px + env(safe-area-inset-top)) 18px 12px}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.brand h1{font-size:30px}
+.brand button{min-height:44px;font-weight:700;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.find{position:relative;margin-top:4px}
+.find input{border:0;background:#fff;color:#12211f;font-size:19px;min-height:50px;padding-right:50px;margin:0}
+.find input::placeholder{color:#546663;opacity:1}
+.find input::-webkit-search-cancel-button{display:none}
+.find button{position:absolute;right:0;top:0;width:50px;height:50px;color:#12211f}
+.langs{display:flex;margin-top:10px;gap:8px}
+.langs button{flex:1;min-height:44px;border-radius:8px;border:1.5px solid var(--onsoft);font-weight:700}
+.langs button[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#16211f}
+
+/* the hymn board: today's songs on slats, in singing order */
+.board{background:var(--board);color:var(--onboard);padding:14px 18px 20px}
+.board h2{font-size:23px;margin-bottom:10px}
+.board ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.board li{display:flex;background:var(--slat);box-shadow:inset 0 -2px 0 rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.1)}
+.board li.new{animation:slot .35s ease-out}
+@keyframes slot{from{transform:translateX(-100%)}}
+.board .go{flex:1;display:flex;align-items:center;gap:14px;text-align:left;min-height:56px;padding:6px 4px 6px 14px;min-width:0}
+.board b{font:700 28px/1 Alegreya,Georgia,serif;color:var(--gold);min-width:26px;font-variant-numeric:lining-nums}
+.board .go span{font-size:20px;line-height:1.2}
+
+.song{display:flex;align-items:stretch;border-bottom:1px solid var(--line);margin-left:18px}
+.song .go{flex:1;text-align:left;padding:11px 0;min-height:56px;min-width:0}
+.song .go strong{display:block;font-size:20px;line-height:1.2;font-weight:400}
+.song .go em{display:block;font-style:normal;color:var(--soft);margin-top:3px;font-size:17px}
+mark{background:var(--mark);color:inherit;border-radius:2px}
+.icon{width:56px;flex:none;display:grid;place-items:center}
+.icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.song .icon{color:var(--act)}
+.letter{font-size:22px;padding:22px 18px 4px;color:var(--act)}
+.count{padding:16px 18px 0;margin:0;color:var(--soft)}
+.foot{display:flex;justify-content:space-between;align-items:center;padding:28px 18px 0}
+.foot a{min-height:44px;display:inline-flex;align-items:center;color:var(--soft)}
+
+/* song page */
+.bar{position:sticky;top:0;z-index:2;background:var(--page);display:flex;align-items:center;gap:4px;padding:calc(6px + env(safe-area-inset-top)) 10px 6px;border-bottom:1px solid var(--line)}
+.bar button{min-height:48px;min-width:48px;padding:0 10px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:4px}
+.bar button:first-child{margin-right:auto}
+.bar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.bar .small{font-size:17px}.bar .big{font-size:25px}
+.bar button:disabled{opacity:.35}
+.lyric{padding:22px 22px 0}
+.lyric h1{font-size:33px}
+.lyric .by{color:var(--soft);margin:6px 0 18px}
+.lyric .btn{width:100%}
+.words{font:400 var(--size,23px)/1.38 Alegreya,Georgia,serif;margin-top:26px}
+.words section{margin-bottom:1.25em;break-inside:avoid}
+.words h2{font:700 16px/1.3 "Alegreya Sans",system-ui,sans-serif;color:var(--soft);margin-bottom:3px}
+.words p{margin:0;padding-left:1em;text-indent:-1em;overflow-wrap:break-word}
+.words .chorus{border-left:4px solid var(--gold);padding-left:14px;margin-left:-18px}
+
+#toast{position:fixed;z-index:9;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100% - 28px);background:#12211f;color:#fff;border-radius:8px;padding:4px 8px 4px 18px;min-height:52px;display:flex;align-items:center;gap:8px;box-shadow:0 0 0 1px rgba(255,255,255,.16)}
+#toast button{min-height:44px;padding:0 12px;color:var(--gold);font-weight:700}
+dialog{border:0;padding:0;width:min(520px,100%);max-width:100%;background:var(--page);color:var(--ink);border-radius:14px 14px 0 0;margin:auto auto 0}
+@media (min-width:600px){dialog{margin:auto;border-radius:14px}}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+dialog form{padding:22px 20px calc(22px + env(safe-area-inset-bottom))}
+dialog h2{font-size:26px;margin-bottom:16px}
+.err{color:var(--bad);font-weight:700;margin:0 0 14px}
+.note{background:var(--fill);padding:12px 18px;margin:0}
+
+.admin h2{font-size:25px;margin:34px 0 10px}
+.admin h1{font-size:31px;margin-bottom:6px}
+.admin textarea{min-height:260px}
+.asked{border-bottom:1px solid var(--line);padding:12px 0}
+.asked p{margin:2px 0 10px}
+.asked strong{font-size:20px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
