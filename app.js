@@ -25,7 +25,7 @@ function el(tag, props = {}, ...kids) {
   n.append(...kids.flat().filter(k => k != null && k !== false));
   return n;
 }
-const PATHS = { plus: 'M12 5v14M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5', x: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7' };
+const PATHS = { plus: 'M12 5v14M5 12h14', check: 'M5 12.5l4.5 4.5L19 7.5', x: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7', play: 'M8 5l11 7-11 7z', pause: 'M8 5v14M16 5v14', minus: 'M5 12h14' };
 function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', PATHS[name]); s.append(p);
@@ -222,8 +222,8 @@ function songPage(id) {
     words.style.setProperty('--size', size + 'px'); small.disabled = size <= 17; big.disabled = size >= 44;
   }
   app.replaceChildren(bar(admin && el('button', { textContent: 'Edit', onclick() { location.hash = '#/edit/' + encodeURIComponent(id); } }), small, big),
-    el('article', { className: 'lyric' }, el('h1', { textContent: song.title, lang: song.lang }), el('p', { className: 'by', textContent: song.author }), toggle(id), words));
-  resize(0); scrollTo(0, 0); stayAwake();
+    el('article', { className: 'lyric' }, el('h1', { textContent: song.title, lang: song.lang }), el('p', { className: 'by', textContent: song.author }), toggle(id), words), el('div', { id: 'scroller' }));
+  resize(0); scrollTo(0, 0); stayAwake(); drawScroll();
 }
 function bar(...extra) {
   return el('nav', { className: 'bar' }, el('button', { onclick() { location.hash = '#/'; } }, icon('back'), 'Songs'), ...extra);
@@ -232,6 +232,40 @@ let lock;
 async function stayAwake() {
   try { if (location.hash.startsWith('#/song/') && !document.hidden && (!lock || lock.released)) lock = await navigator.wakeLock?.request('screen'); } catch { /* low battery */ }
 }
+
+/* ---------- auto scroll ---------- */
+// Speed is in lyric lines, not pixels, so it still fits when someone makes the text bigger.
+const SECONDS_PER_LINE = [10, 8, 6.5, 5.3, 4.3, 3.5, 2.8, 2.2, 1.7];
+let speed = Math.min(9, Math.max(1, Number(store.get('speed', 5)) || 5)), scroller = null;
+function stopScroll() { if (scroller) { cancelAnimationFrame(scroller.frame); scroller = null; } drawScroll(); }
+function startScroll() {
+  const run = scroller = { at: scrollY, last: 0, wait: 0, held: false, frame: 0 };
+  const step = now => {
+    if (scroller !== run) return;
+    const passed = Math.min(100, now - (run.last || now)); run.last = now;
+    if (run.held || now < run.wait) run.at = scrollY;   // a finger is moving the page: follow it, then carry on
+    else {
+      if (Math.abs(scrollY - run.at) > 3) run.at = scrollY;
+      run.at += passed / 1000 * size * 1.38 / SECONDS_PER_LINE[speed - 1];
+      scrollTo(0, run.at);
+      if (run.at >= document.documentElement.scrollHeight - innerHeight - 1) return stopScroll();
+    }
+    run.frame = requestAnimationFrame(step);
+  };
+  run.frame = requestAnimationFrame(step); drawScroll();
+}
+function drawScroll() {
+  const box = document.getElementById('scroller');
+  if (!box) return;
+  const pace = (by, name, label) => el('button', { 'aria-label': label, disabled: speed + by < 1 || speed + by > 9, onclick() { speed += by; store.set('speed', speed); drawScroll(); } }, icon(name));
+  box.replaceChildren(el('button', { className: 'go', onclick() { scroller ? stopScroll() : startScroll(); } }, icon(scroller ? 'pause' : 'play'), scroller ? 'Pause' : 'Auto scroll'),
+    ...(scroller ? [pace(-1, 'minus', 'Slower'), el('span', { textContent: 'Speed ' + speed }), pace(1, 'plus', 'Faster')] : []));
+}
+const hold = e => { if (scroller && !e.target.closest?.('#scroller')) scroller.held = true; };
+const letGo = () => { if (scroller?.held) { scroller.held = false; scroller.wait = performance.now() + 1200; } };
+addEventListener('touchstart', hold, { passive: true });
+addEventListener('touchend', letGo); addEventListener('touchcancel', letGo);
+addEventListener('wheel', () => { if (scroller) scroller.wait = performance.now() + 800; }, { passive: true });
 
 /* ---------- suggest a song ---------- */
 function suggest(title = '') {
@@ -359,7 +393,7 @@ function route() {
   const [, name = '', id = ''] = location.hash.split('/');
   const next = name === 'song' ? 'song' : name === 'edit' ? 'edit' : name === 'admin' ? 'admin' : 'home';
   if (next !== 'song') { lock?.release?.().catch(() => {}); lock = null; }
-  page = next;
+  page = next; stopScroll(); document.body.classList.toggle('on-song', next === 'song');
   if (next === 'song') songPage(decodeURIComponent(id));
   else if (next === 'edit') editPage(decodeURIComponent(id));
   else if (next === 'admin') { scrollTo(0, 0); adminPage(); }

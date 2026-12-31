@@ -91,6 +91,14 @@ mark{background:var(--mark);color:inherit;border-radius:2px}
 .words p{margin:0;padding-left:1em;text-indent:-1em;overflow-wrap:break-word}
 .words .chorus{border-left:4px solid var(--gold);padding-left:14px;margin-left:-18px}
 
+#scroller{position:fixed;z-index:3;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));display:flex;align-items:center;background:var(--board);color:var(--onboard);border-radius:28px;box-shadow:0 0 0 1px rgba(255,255,255,.18),0 3px 12px rgba(0,0,0,.28);white-space:nowrap}
+#scroller button{min-height:54px;min-width:52px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700}
+#scroller .go{padding:0 20px 0 16px}
+#scroller span{min-width:66px;text-align:center}
+#scroller button:disabled{opacity:.35}
+#scroller svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.on-song .lyric{padding-bottom:45vh}
+.on-song #toast{bottom:calc(80px + env(safe-area-inset-bottom))}
 #toast{position:fixed;z-index:9;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100% - 28px);background:#12211f;color:#fff;border-radius:8px;padding:4px 8px 4px 18px;min-height:52px;display:flex;align-items:center;gap:8px;box-shadow:0 0 0 1px rgba(255,255,255,.16)}
 #toast button{min-height:44px;padding:0 12px;color:var(--gold);font-weight:700}
 dialog{border:0;padding:0;width:min(520px,100%);max-width:100%;background:var(--page);color:var(--ink);border-radius:14px 14px 0 0;margin:auto auto 0}
