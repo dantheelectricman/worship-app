@@ -28,6 +28,6 @@ Format, the same in both places:
     Chorus
     First line
 
-Write the chorus once, after verse 1. The app repeats it after every verse. The Romanian / English switch appears by itself once there is a Romanian song.
+Write the chorus once, after verse 1. The app repeats it after every verse. The admin page also reads songbook style: `1.` verses, `R:` for the chorus, `/: ... :/` for repeats, and a row of dashes between songs. With no `#` titles, each song is named after its first line.
 
 Only add lyrics that are public domain or that you have permission to publish.

@@ -1,4 +1,4 @@
-import { parseSongs, singOrder, indexSongs, search, songId, sortTitle, plain } from './songs.js';
+import { parseSongs, tidy, singOrder, indexSongs, search, songId, sortTitle, plain } from './songs.js';
 
 const DAY = 24 * 3600 * 1000;
 const db = !window.PTL_PREVIEW;   // the preview file has no server behind it
@@ -53,10 +53,10 @@ const send = (action, body = {}) => api('', { method: 'POST', body: JSON.stringi
 function rebuild() {
   songs = new Map(fileSongs.map(s => [s.id, s]));
   for (const s of dbSongs) if (s.hidden) songs.delete(s.id); else songs.set(s.id, s);
-  if (!hasRomanian()) lang = 'en';
   index = indexSongs([...songs.values()].filter(s => s.lang === lang));
 }
-const hasRomanian = () => [...songs.values()].some(s => s.lang === 'ro');
+const LANGS = { ro: 'Română', en: 'English' };
+function setLang(k) { lang = k; store.set('lang', k); homeScroll = 0; rebuild(); home(); }
 
 async function loadFile() {
   const r = await fetch('/songs.txt', { cache: 'no-cache' });
@@ -142,10 +142,15 @@ function drawList() {
   if (loadFailed) return list.replaceChildren(el('div', { className: 'pad' }, el('p', { textContent: "The songs didn't load. Check your connection." }),
     el('button', { className: 'btn main', textContent: 'Try again', async onclick() { await loadSongs(); route(); } })));
   const found = search(index, query);
+  if (!index.list.length) return list.replaceChildren(el('div', { className: 'pad' }, el('p', { textContent: `No ${lang === 'ro' ? 'Romanian' : 'English'} songs here yet.` }),
+    el('button', { className: 'btn main', textContent: 'Suggest a song', onclick() { suggest(query.trim()); } })));
   if (query && plain(query)) {
+    const other = lang === 'ro' ? 'en' : 'ro';
+    const there = found.length ? 0 : search(indexSongs([...songs.values()].filter(s => s.lang === other)), query).length;
     return list.replaceChildren(...(found.length
       ? [el('p', { className: 'count', textContent: found.length === 1 ? '1 song' : found.length + ' songs' }), ...found.map(songRow)]
       : [el('div', { className: 'pad' }, el('p', { textContent: `No songs match “${query.trim()}”. Try two or three words you remember from any line.` }),
+          there ? el('p', {}, el('button', { className: 'btn', textContent: `Show ${there} in ${LANGS[other]}`, onclick() { setLang(other); } })) : null,
           el('button', { className: 'btn main', textContent: 'Suggest this song', onclick() { suggest(query.trim()); } }))]));
   }
   const rows = []; let last = '';
@@ -186,9 +191,9 @@ function home() {
   app.replaceChildren(
     el('header', { className: 'top' },
       el('div', { className: 'brand' }, el('h1', { textContent: 'PTL' }), el('button', { textContent: 'Suggest a song', onclick() { suggest(); } })),
-      el('div', { className: 'find' }, input, el('button', { id: 'clear', 'aria-label': 'Clear search', className: 'icon', hidden: !query, onclick() { query = input.value = ''; drawList(); drawBoard(); input.focus(); } }, icon('x'))),
-      hasRomanian() && el('div', { className: 'langs' }, [['ro', 'Română'], ['en', 'English']].map(([k, n]) =>
-        el('button', { textContent: n, 'aria-pressed': String(lang === k), onclick() { lang = k; store.set('lang', k); rebuild(); home(); } })))),
+      el('div', { className: 'langs', role: 'group', 'aria-label': 'Song language' }, Object.entries(LANGS).map(([k, n]) =>
+        el('button', { textContent: n, lang: k, 'aria-pressed': String(lang === k), onclick() { setLang(k); } }))),
+      el('div', { className: 'find' }, input, el('button', { id: 'clear', 'aria-label': 'Clear search', className: 'icon', hidden: !query, onclick() { query = input.value = ''; drawList(); drawBoard(); input.focus(); } }, icon('x')))),
     db && !noDatabase ? '' : el('p', { className: 'note', textContent: db ? "Today's session and suggestions are off until the database is connected." : "Preview: today's session stays on this phone until the app is live." }),
     el('section', { id: 'board', className: 'board', 'aria-label': "Today's session" }),
     el('div', { id: 'list' }),
@@ -258,17 +263,19 @@ async function adminPage() {
   if (!admin) return signIn();
 
   const asked = el('div', {}, el('p', { className: 'soft', textContent: 'Loading suggestions…' }));
-  const text = el('textarea', { spellcheck: false, placeholder: '# Song title\nAuthor: Name\n\nVerse 1\nFirst line\nSecond line\n\nChorus\nFirst line' });
-  const preview = el('p', { className: 'soft', textContent: 'Start each song with # and its title. Leave a blank line between verses.' });
+  const text = el('textarea', { spellcheck: false, placeholder: '# Song title\n1. First line\nSecond line\n\nR: Chorus line\n\n2. First line\n\n--------\n\n# Next song' });
+  const batchLang = el('select', { onchange() { check(); } }, el('option', { value: 'ro', textContent: 'Romanian' }), el('option', { value: 'en', textContent: 'English' })); batchLang.value = lang;
+  const HELP = 'Put a row of dashes between songs. Start a song with # and a title, or leave that out everywhere to use first lines as titles.';
+  const preview = el('p', { className: 'soft', textContent: HELP });
   const save = el('button', { className: 'btn main', textContent: 'Add songs', disabled: true, async onclick() {
     const list = readBatch(); save.disabled = true;
     if (await saveSongs(list)) { text.value = ''; check(); toast(list.length === 1 ? 'Added 1 song' : `Added ${list.length} songs`); } else save.disabled = false;
   } });
-  const readBatch = () => [...new Map(parseSongs(text.value).filter(s => s.lyrics).map(s => [s.id, s])).values()];
+  const readBatch = () => [...new Map(parseSongs(text.value, batchLang.value).filter(s => s.lyrics).map(s => [s.id, s])).values()];
   function check() {
-    const list = readBatch(), old = list.filter(s => songs.has(s.id)), empty = parseSongs(text.value).filter(s => !s.lyrics);
+    const list = readBatch(), old = list.filter(s => songs.has(s.id)), empty = parseSongs(text.value, batchLang.value).filter(s => !s.lyrics);
     save.disabled = !list.length;
-    preview.textContent = !text.value.trim() ? 'Start each song with # and its title. Leave a blank line between verses.'
+    preview.textContent = !text.value.trim() ? HELP
       : !list.length ? "No songs found yet. Each one needs a line starting with # and its title, then the lyrics."
       : `Found ${list.length}: ${list.map(s => s.title).join(', ')}.` + (old.length ? ` This replaces what's already in the app for ${old.map(s => s.title).join(', ')}.` : '')
         + (empty.length ? ` Skipping ${empty.map(s => s.title).join(', ')} (no lyrics).` : '');
@@ -277,7 +284,7 @@ async function adminPage() {
   adminBody(el('h1', { textContent: 'Manage songs' }), el('p', { className: 'soft', textContent: 'To change or delete a song, open it and tap Edit.' }),
     el('button', { className: 'btn main', textContent: 'Add one song', onclick() { location.hash = '#/edit/'; } }),
     el('h2', { textContent: 'Suggestions' }), asked,
-    el('h2', { textContent: 'Add several at once' }), el('label', {}, 'Paste songs here', text), preview, save,
+    el('h2', { textContent: 'Add several at once' }), el('label', {}, 'Language', batchLang), el('label', {}, 'Paste songs here', text), preview, save,
     el('h2', { textContent: 'Your login' }), el('p', { textContent: 'You stay signed in on this device for 90 days.' }), signOutButton());
   try {
     const rows = (await send('suggestions')).suggestions;
@@ -330,7 +337,7 @@ function editPage(id) {
     if (!plain(title.value)) { title.focus(); return; }
     if (isNew && songs.has(newId) && !confirm(`${songs.get(newId).title} is already in the app. Replace it?`)) return;
     save.disabled = true;
-    if (await saveSongs([{ id: newId, title: title.value.trim(), lang: language.value, author: author.value.trim(), lyrics: lyrics.value.trim() }])) { toast('Song saved'); location.hash = '#/song/' + encodeURIComponent(newId); }
+    if (await saveSongs([{ id: newId, title: title.value.trim(), lang: language.value, author: author.value.trim(), lyrics: tidy(lyrics.value.trim(), language.value) }])) { toast('Song saved'); location.hash = '#/song/' + encodeURIComponent(newId); }
     save.disabled = false;
   } }, el('label', {}, 'Title', title), el('label', {}, 'Author (optional)', author), el('label', {}, 'Language', language), el('label', {}, 'Lyrics', lyrics),
     el('p', { className: 'soft', textContent: 'Leave a blank line between verses. Type the chorus once, after verse 1, and the app repeats it after each verse.' }),

@@ -1,6 +1,6 @@
 // Song text format, and search. No page code in here, so it can be tested on its own.
 
-const LABEL = /^(verse|chorus|refrain|bridge|pre-chorus|intro|ending|tag|strofa|cor|refren)\s*\d*\s*:?$/i;
+const LABEL = /^(verse|chorus|refrain|bridge|pre-chorus|intro|ending|tag|strofa|cor|refren|final)\s*\d*\s*(\(x\d\))?\s*:?$/i;
 const CHORUS = /^(chorus|refrain|cor|refren)\b/i;
 
 export const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -8,11 +8,39 @@ export const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toL
 
 export const songId = (title, lang = 'en') => (lang === 'en' ? '' : lang + '-') + plain(title).replace(/ /g, '-');
 
-// Many songs in one text: each starts with "# Title".
-export function parseSongs(text) {
-  return text.replace(/\r\n?/g, '\n').split(/^#[ \t]+/m).slice(1).map(chunk => {
+// Turns songbook style (1. / R: / C: / "/: ... :/") into labelled verses. Safe to run twice.
+export function tidy(lyrics, lang = 'en') {
+  const word = lang === 'ro' ? { verse: 'Strofa', chorus: 'Refren', end: 'Final' } : { verse: 'Verse', chorus: 'Chorus', end: 'Ending' };
+  let text = lyrics.replace(/\r\n?/g, '\n');
+  if (lang === 'ro') text = text.replace(/ş/g, 'ș').replace(/Ş/g, 'Ș').replace(/ţ/g, 'ț').replace(/Ţ/g, 'Ț');
+  const blocks = text.split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
+  const hasR = blocks.some(b => /^(R|Ref|Refren|Cor|Chorus)\s*[:.]/i.test(b));
+  const out = blocks.map(b => {
+    let label = '', body = b, m;
+    if (LABEL.test(b.split('\n')[0].trim())) return { body: b, done: true };
+    if ((m = b.match(/^(\d{1,2})\s*[.)]\s*/))) { label = `${word.verse} ${m[1]}`; body = b.slice(m[0].length); }
+    else if ((m = b.match(/^(R|Ref|Refren|Cor|Chorus)\s*[:.]\s*/i))) { label = word.chorus; body = b.slice(m[0].length); }
+    else if ((m = b.match(/^C\s*:\s*/))) { label = hasR ? word.end : word.chorus; body = b.slice(m[0].length); }
+    const twice = body.match(/^[\/|]{1,2}:\s*([\s\S]*?)\s*:[\/|]{1,2}\s*$/);
+    if (twice && label) { label += ' (x2)'; body = twice[1]; }
+    return { label, body };
+  });
+  // The first verse is often left without its number.
+  if (out[0] && !out[0].done && !out[0].label && out.some(o => o.label === word.verse + ' 2')) out[0].label = word.verse + ' 1';
+  return out.map(o => (o.label ? o.label + '\n' : '') + o.body).join('\n\n');
+}
+
+// Many songs in one text: each starts with "# Title". With no # lines, songs are split
+// by a row of dashes and named after their first line.
+export function parseSongs(text, defaultLang = 'en') {
+  text = text.replace(/\r\n?/g, '\n');
+  if (!/^#[ \t]+/m.test(text)) text = text.split(/^\s*[-_=*]{3,}\s*$/m).map(c => c.trim()).filter(Boolean).map(c => {
+    const first = c.split('\n').map(l => l.trim()).find(l => l && !LABEL.test(l)) || '';
+    return `# ${first.replace(/^(\d{1,2}\s*[.)]|R\s*:)\s*/, '').replace(/^[\/|]+:\s*/, '').replace(/[\s,.;:!?]+$/, '').slice(0, 200)}\n\n${c}`;
+  }).join('\n\n');
+  return text.split(/^#[ \t]+/m).slice(1).map(chunk => {
     const lines = chunk.split('\n');
-    const song = { title: lines.shift().trim(), lang: 'en', author: '', lyrics: '' };
+    const song = { title: lines.shift().trim(), lang: defaultLang, author: '', lyrics: '' };
     while (lines.length) {
       const m = lines[0].match(/^(author|language)\s*:\s*(.*)$/i);
       if (m) {
@@ -21,7 +49,7 @@ export function parseSongs(text) {
       } else if (lines[0].trim()) break;
       lines.shift();
     }
-    song.lyrics = lines.map(l => l.trimEnd()).join('\n').trim();
+    song.lyrics = tidy(lines.map(l => l.trimEnd()).filter(l => !/^\s*[-_=*]{3,}\s*$/.test(l)).join('\n').trim(), song.lang);
     song.id = songId(song.title, song.lang);
     return song;
   }).filter(s => s.id && s.title);
@@ -38,10 +66,11 @@ export function stanzas(lyrics) {
 // A chorus written once is shown after every verse, so nobody has to scroll back up.
 export function singOrder(lyrics) {
   const all = stanzas(lyrics), at = all.findIndex(s => s.chorus);
-  const simple = all.filter(s => s.chorus).length === 1 && at === 1
-    && all.every(s => s.chorus || /^(verse|strofa)/i.test(s.label));
+  const verse = s => /^(verse|strofa)/i.test(s.label), last = all.at(-1);
+  const end = last && /^(ending|final)/i.test(last.label) ? [last] : [], body = end.length ? all.slice(0, -1) : all;
+  const simple = body.filter(s => s.chorus).length === 1 && at === 1 && body.every(s => s.chorus || verse(s));
   if (!simple) return all;
-  return all.filter(s => !s.chorus).flatMap(v => [v, all[at]]);
+  return [...body.filter(verse).flatMap(v => [v, all[at]]), ...end];
 }
 
 export const sortTitle = s => plain(s.title);
